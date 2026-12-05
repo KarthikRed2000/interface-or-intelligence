@@ -1,0 +1,242 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{2pt}
+\newcommand{\pp}{\,pp}
+\newcommand{\ci}[2]{\,{\scriptsize[#1,\,#2]}}
+\graphicspath{{../results/analysis/}}
+\emergencystretch=3em
+
+\title{\vspace{-1.6em}Interface or Intelligence? Library Design versus Model Tier\\for an LLM Agent Doing Cheminformatics}
+\author{CS 839: AI Agents for Science --- Final Project\\\small Prasanth Kasa \quad Karthik Reddy Jannupalli \quad Prasanna Konyala \quad Satya Bhargav \quad Sanjana Kallingal}
+\date{\vspace{-1.2em}December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1em}
+
+\begin{abstract}\noindent
+When a code-writing agent fails on a scientific task, the usual fix is a stronger model. We ask
+whether improving the \emph{interface} the agent works through, meaning the library it calls and the
+documentation it can search, buys as much. We built a 42-task cheminformatics benchmark in which
+17 tasks are \emph{silent traps}: the obvious RDKit call returns a plausible wrong number. Agents
+solved the tasks under four interface conditions (raw RDKit or a wrapper we designed, each with or
+without a documentation search tool), on the real library and on a consistently renamed copy that
+simulates an unseen in-house library. We ran a five-model ladder of OpenAI models (5{,}035 episodes,
+\$15.61). On the unfamiliar library, wrapper plus docs moved weak models up one to two capability
+tiers (+38 to +75\pp), at a fraction of the cost of an upgrade. On the familiar library it gave
+nothing, and the model tier dominated. Documentation was the decisive ingredient: without it, the new
+wrapper made weak models \emph{worse} than raw RDKit (up to $-35$\pp).
+\end{abstract}
+
+\section{Introduction}
+LLM agents for chemistry, such as ChemCrow~\cite{bran2024augmenting} and Coscientist~\cite{boiko2023autonomous}, act through
+software: they write code against libraries such as RDKit~\cite{rdkit2025}. Scientific libraries are hard to use
+correctly. Many calls succeed while returning a scientifically wrong value. For example, \texttt{GetNumAtoms()}
+ignores implicit hydrogens, a salt's molecular weight includes its counter-ion, and the default Morgan
+fingerprint radius is not ECFP4's. These \emph{silent failures} are worse than crashes, because nothing tells the
+agent it is wrong. Labs also increasingly run agents on in-house code that no model saw in training.
+
+There are two ways to make such an agent more reliable: buy a stronger model, or give it a better
+interface, meaning a wrapper with safe defaults and explicit names plus searchable documentation. The
+software-engineering agent literature argues that interface design matters~\cite{yang2024sweagent,schluntz2024building}, but the
+trade-off has rarely been measured against model tier, especially in a scientific setting.
+
+\textbf{Research question.} For an LLM agent using RDKit, does interface design change task success as
+much as a stronger model? We test three hypotheses:
+\textbf{H1}: a good interface raises success about as much as moving up one model tier.
+\textbf{H2}: interface gains are largest for weaker models and on silent-failure tasks.
+\textbf{H3}: a docs tool matters little for a familiar library and a lot for an unfamiliar one.
+
+\section{Related work}
+\textbf{Tool-using and code-acting agents.} ReAct~\cite{yao2023react} interleaves reasoning and tool calls, and
+CodeAct~\cite{wang2024codeact} shows that executable Python is an effective action space. Our agent follows
+CodeAct: its main action is running Python in a persistent sandbox. Toolformer~\cite{schick2023toolformer},
+ToolLLM~\cite{qin2024toollm} and Gorilla~\cite{patil2023gorilla} study how models learn to call APIs. Gorilla in particular
+shows that retrieving API documentation reduces hallucinated calls.
+\textbf{Interfaces and documentation.} SWE-agent~\cite{yang2024sweagent} introduced the
+\emph{agent-computer interface} and showed that interface design changes success at a fixed model.
+Hsieh et al.~\cite{hsieh2023tool} find that documentation can replace demonstrations for tool use, and
+DocPrompting~\cite{zhou2023docprompting} retrieves documentation for code generation. CodeUpdateArena~\cite{liu2025codeupdatearena} shows that
+models struggle with APIs that differ from those seen in training, which motivates our renamed-library condition.
+\textbf{Chemistry agents and benchmarks.} ChemCrow~\cite{bran2024augmenting} hand-wraps RDKit and other tools into
+curated functions, which is the wrapper strategy we test. ScienceAgentBench~\cite{chen2025scienceagentbench} evaluates agents on
+data-driven science tasks with execution-based grading.
+\textbf{Our contribution} is a controlled factorial comparison, at a fixed task set, of library design,
+documentation access, library familiarity and model tier. It is paired with a benchmark that targets
+silent scientific errors, which output-only checks miss.
+
+\section{Method}
+\textbf{Agent and environment.} One episode is one model solving one task. The system prompt (full text of all prompts in the repository's \texttt{artifacts/} folder) names the library in a one-line ``library card'', asks the agent
+to compute with code rather than by hand, and to verify before answering. Tools: \texttt{run\_python}
+(persistent sandboxed interpreter; output truncated to 3{,}000 characters), \texttt{submit\_answer} (ends the
+episode), and, in docs conditions, \texttt{search\_docs} (BM25~\cite{robertson2009probabilistic} over the library's real
+docstrings and signatures, top~3). The sandbox is a separate process with resource limits and no API
+keys; \texttt{help()} is disabled and imports of other chemistry libraries are blocked. Episodes end at
+submission or after 12 assistant turns.
+
+\textbf{Interface conditions} (2$\times$2): \textbf{A} raw RDKit; \textbf{B} raw RDKit + docs; \textbf{C} our
+\texttt{chemtools} wrapper; \textbf{D} wrapper + docs. \texttt{chemtools} (33 functions) takes SMILES strings,
+returns plain values, uses scientifically safe defaults (hydrogens counted, ECFP4 radius 2, unassigned
+stereocenters included), and raises explicit errors on invalid input. \textbf{Familiarity}: each condition
+also runs on an \emph{obfuscated} copy in which every module, function, argument, class, method and
+error name is consistently renamed (e.g.\ \texttt{Descriptors.MolWt} becomes \texttt{molkit.calc.mass\_avg}), including in
+docstrings, tracebacks and output. Chemistry vocabulary (SMILES, Tanimoto) and behavior are kept. This
+simulates an in-house library the model has never seen.
+
+\textbf{Tasks.} 42 tasks with automatically computed ground truth and type-aware graders (numeric
+tolerance, canonical-SMILES comparison, ordered and unordered lists). There are 34 single-step tasks
+over 11 categories (descriptors, counting, stereo, standardization, similarity, reactions, \ldots) and 8
+multi-step ``hard'' pipelines over a messy 14-compound library (salts, invalid SMILES, undefined
+stereocenters). 17 tasks are silent traps, 3 are loud traps (the naive call raises), and 22 are neutral.
+A test suite checks that every task is solvable with \texttt{chemtools}, that each reference answer passes its
+grader, and that the naive raw-RDKit answer is wrong on the trap tasks.
+
+\textbf{Models.} Five OpenAI models, ordered by measured raw-RDKit success: \texttt{gpt-4o-mini}
+(\emph{mini4o}), \texttt{gpt-4.1-mini} (\emph{mini41}), \texttt{gpt-5-nano} (\emph{nano}, reasoning effort low),
+\texttt{gpt-6-luna} and \texttt{gpt-6.2-sol} (reasoning effort medium). Capability and price do not line up:
+luna is the cheapest model per episode.
+
+\textbf{Procedure and statistics.} Full factorial: 5 models $\times$ 4 conditions $\times$ 2 familiarities $\times$ 42 tasks $\times$
+3 repetitions = 5{,}040 episodes, run in a shuffled order. 5 were lost to API errors (false-positive
+policy flags), leaving 5{,}035. A 20-turn sensitivity run (conditions A and D, obfuscated, 1 rep) adds 333.
+A budget guard reserves the worst-case cost of every call before making it. Effects are differences in
+success rate between cells, averaged over tasks, with 95\% CIs from a bootstrap that resamples \emph{tasks}
+(the unit of generalization). Cell rates use Wilson intervals.
+
+\textbf{Design changes, reported openly.} The first run used only luna and sol, which reached 100\% on
+almost every cell (a ceiling). We then added the hard tier (before the main runs) and the three weaker
+models (after the first analysis), with the harness and tasks unchanged. The \texttt{fingerprint\_bits} wrapper
+function was added during the first luna run; only one hard task uses it, and that task ran after the change.
+
+\section{Results}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{ladder.png}
+\vspace{-1.6em}
+\caption{Success rate by model (weakest to strongest) and interface condition, on the real (left) and
+renamed (right) library. 126 episodes per point; 95\% Wilson CIs.}
+\label{fig:ladder}
+\vspace{-0.6em}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Success (\%) and the interface effect D$-$A (pp, 95\% task-bootstrap CI).}
+\label{tab:main}
+\begin{tabular}{l rrr rrrrr r}
+\toprule
+& \multicolumn{3}{c}{familiar library} & \multicolumn{5}{c}{obfuscated (unfamiliar) library} & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-9}
+model & A & D & D$-$A & A & B & C & D & D$-$A & cost/success, A$\to$D (m\$)\\
+\midrule
+mini4o & 63 & 68 & $+5$\ci{-10}{21} & 2 & 29 & 10 & 67 & $+64$\ci{51}{76} & 146 $\to$ 2.0\\
+mini41 & 93 & 88 & $-5$\ci{-16}{6} & 8 & 49 & 60 & 83 & $+75$\ci{63}{84} & 92 $\to$ 2.8\\
+nano   & 93 & 93 & $-1$\ci{-10}{8} & 52 & 75 & 76 & 90 & $+38$\ci{26}{50} & 2.1 $\to$ 0.8\\
+luna   & 100 & 100 & 0 & 88 & 95 & 100 & 100 & $+12$\ci{6}{20} & 1.1 $\to$ 0.4\\
+sol    & 100 & 100 & 0 & 100 & 100 & 100 & 100 & 0 & 11.3 $\to$ 6.9\\
+\bottomrule
+\end{tabular}
+\vspace{-0.8em}
+\end{table}
+
+\textbf{H1: a good interface is worth one to two tiers on an unfamiliar library, and nothing on a
+familiar one.} Figure~\ref{fig:ladder} and Table~\ref{tab:main} show the central result. On the obfuscated
+library, wrapper + docs raised weak models by +38 to +75\pp. To compare the interface with a model upgrade
+directly, we contrast a weaker model \emph{with} the interface (D) against each stronger model \emph{without} it
+(A). mini4o+D matches nano raw ($+14$\ci{-6}{33}). mini41+D \emph{beats} nano raw ($+30$\ci{17}{43}) and matches luna raw
+($-6$\ci{-15}{2}). nano+D matches luna raw ($+2$\ci{-8}{12}). luna+D matches sol (both 100\%) at 1/26 of the cost per
+solved task. No weak model with the interface reached sol (gaps of $-10$ to $-33$\pp). On the
+\emph{familiar} library the interface effect was indistinguishable from zero for every model, while
+upgrades added +7 to +37\pp. H1 therefore holds for unfamiliar libraries only.
+
+\textbf{H2: gains concentrate in weaker models; the silent-task gain is real but small.} The interface
+effect on the obfuscated library shrinks up the ladder once models can use raw RDKit (+64/+75, +38, +12,
+0\pp). On the familiar library, weak models do fall into the silent traps. With raw RDKit their rate of
+\emph{wrong submitted answers} was 18--51\% on silent tasks versus 0--12\% on the others. The wrapper
+cut these errors sharply (mini4o 51$\to$27\%, mini41 18$\to$6\%, nano 18$\to$4\%), but the cost of learning a
+new API offset this on the other tasks. Net silent-task gains were positive (mini4o $+22$\ci{-4}{47}, nano
+$+12$\ci{-4}{29}) but their CIs include zero. Luna and sol never fell into these traps. H2 is supported for
+model strength, and only directionally for silent tasks.
+
+\textbf{H3: documentation matters only when the library is unfamiliar, and a new interface without it
+backfires.} Docs on raw RDKit (B$-$A) added nothing on the familiar library (mini4o $+2$\ci{-6}{11}, mini41
+$+1$\ci{-6}{9}, nano $-2$\ci{-5}{2}, luna 0), while on the obfuscated library they added +26\ci{16}{37}, +41\ci{29}{54},
++22\ci{8}{37} and +7\ci{2}{12}\pp. The unexpected finding is that the wrapper is new to \emph{every} model, and without
+docs (C) weak models did worse with it than with familiar raw RDKit: C$-$A $=-35$\ci{-51}{-18} (mini4o),
+$-27$\ci{-41}{-13} (mini41) and $-12$\ci{-21}{-2}\pp\ (nano). Adding docs (D) recovered all of the loss.
+
+\textbf{Mechanism, from the traces.} Failures differ by setting. On the familiar library, weak models
+fail \emph{silently}: mini4o submits a wrong answer in 28\% of raw-RDKit episodes. On the unfamiliar library
+they fail by \emph{exhaustion}: mini4o and mini41 run out of turns in 88\% and 82\% of raw episodes. The
+traces show why. Strong models explore systematically: on obfuscated raw RDKit, luna and sol call
+\texttt{dir()} in 100\% of episodes and read \texttt{\_\_doc\_\_} in about 60\%. mini4o calls \texttt{dir()} in 4\% and instead
+\emph{guesses} plausible names (\texttt{ct.get\_molecular\_weight}, \texttt{ct.smiles\_to\_molecule}, \texttt{ct.get\_properties},
+\ldots) until its turns run out. A docs tool replaces exploration the model will not do on its own,
+which is why docs help weak models most.
+
+\textbf{Efficiency.} On the obfuscated library the interface cut turns (mini41: 11.4$\to$5.7), wall-clock time per
+episode (mini41: 41$\to$11\,s; luna: 10$\to$5\,s) and cost per solved task by 1.6--73$\times$ (Table~\ref{tab:main}). Moving up
+the ladder costs more per episode only for sol, the strongest model (luna is the cheapest), so the cost
+argument depends on actual prices rather than nominal tier.
+
+\textbf{Robustness to the turn limit.} With 20 turns instead of 12, obfuscated raw success barely moved
+for weak models (mini4o 2$\to$5\%, mini41 8$\to$24\%, nano 52$\to$50\%), and D stayed at 64--92\%. Their interface effect
+is therefore not an artifact of the limit (mini41: +75$\to$+64\pp). For luna the gap mostly closed (88$\to$98\%),
+so its +12\pp\ means ``the interface saves turns'' rather than ``makes the task solvable''.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{One provider and an empirical ladder.} All models are OpenAI's, and their tiers differ in
+generation and reasoning settings, not only size. ``One tier'' is a measured step, not a controlled one.
+\item \textbf{Obfuscation is renaming only.} Behavior and argument order are RDKit's, and docstrings stay
+readable through \texttt{\_\_doc\_\_}, so ``no docs'' means ``no docs tool''. A truly novel library would likely be harder.
+\item \textbf{Ceilings and small subsets.} luna and sol are near 100\% in most cells. Silent-vs-other
+contrasts compare 17 with 25 tasks and have wide CIs. The sensitivity run has one repetition.
+\item \textbf{Synthetic tasks} preserve real RDKit behavior and real pitfalls, but not open-ended research
+workflows. Our wrapper was written by the people who wrote the tasks, which may favor it. The
+familiar-library null result argues against a large bias.
+\item \textbf{Post-hoc additions} (the hard tier and the weaker models) were made in response to ceilings.
+They are disclosed above. All data from earlier runs is retained.
+\end{itemize}
+
+\section{Conclusions and future work}
+A well-designed, \emph{documented} interface can stand in for one to two model tiers when an agent works
+with a library it does not know, which is the common case for in-house scientific code. It is also
+far cheaper. For a familiar library, interface work buys little, and the model is what counts. Clean design
+without documentation can hurt weak agents, because they guess names rather than explore. We see four
+concrete next steps: (1) replicate on Claude and open-weight models (the harness already supports them);
+(2) stronger obfuscation that changes semantics and argument order and strips docstrings, to separate
+naming from behavior; (3) ablate the wrapper's components (safe defaults vs.\ naming vs.\ loud errors);
+(4) automatically generate wrappers and docs for in-house libraries and test whether the gains carry over.
+
+\section*{Work division and AI tool use}
+\textbf{Division of work.}
+\textbf{Karthik Reddy Jannupalli}: research question and experimental design; harness, sandbox and budget guard; ran the experiments.
+\textbf{Prasanth Kasa}: benchmark tasks, silent-trap design, ground truth and graders.
+\textbf{Prasanna Konyala}: \texttt{chemtools} wrapper and the obfuscated (renamed) library.
+\textbf{Satya Bhargav}: model integrations (OpenAI clients, model ladder), documentation search tool, trace inspection.
+\textbf{Sanjana Kallingal}: statistical analysis, figures, related work and report writing.
+All members reviewed the results and the final report.
+
+\textbf{AI tool use.} We used Claude Code (Anthropic, Claude Opus~5.5) as a coding and writing assistant. It
+helped write the project code and a first draft of this report. We directed the work, reviewed the code and
+tests, checked the reported numbers against the logged data, and edited the text. The five OpenAI models are
+the subjects of the experiment, not authors of this work. Code, prompts, tasks and all traces are in the
+accompanying repository.
+
+\small
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+\end{document}

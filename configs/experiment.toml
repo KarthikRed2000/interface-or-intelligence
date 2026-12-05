@@ -1,0 +1,100 @@
+# The planned grid. `ifbench run --plan main` executes it; see README for costs.
+# Conditions: A = raw RDKit, B = raw RDKit + docs, C = chemtools, D = chemtools + docs.
+# Each condition runs on the real library (familiar) and on its renamed copy (obfuscated).
+
+[agent]
+max_turns = 12             # assistant turns per episode
+exec_timeout_s = 30
+max_output_chars = 3000    # tool output shown to the model (truncated head+tail)
+docs_top_k = 3
+
+[budget]
+cap_usd = 18.0             # hard stop; leaves $2 of the $20 for pilots and reruns
+ledger = "results/spend.json"
+
+[plans.pilot]              # ~2 USD: is everything wired, and what does an episode really cost?
+# Pilot episodes have the same keys as the main plans (rep 0), so they are reused, not rerun.
+models = ["haiku", "sonnet"]
+conditions = ["A", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1
+tasks = ["mw_basic", "total_atoms", "salt_parent_mw", "invalid_indices", "ecfp4_similarity", "benzene_count"]
+
+[plans.haiku_full]
+models = ["haiku"]
+conditions = ["A", "B", "C", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 3
+tasks = "all"
+
+[plans.sonnet_AD]
+models = ["sonnet"]
+conditions = ["A", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1                   # raise to 2 only if the pilot shows it fits the budget
+tasks = "all"
+
+# ---- OpenAI version of the same grid (weaker = luna, stronger = sol; same prices as haiku/sonnet).
+# Analyze with: ifbench analyze --weak luna --strong sol
+
+[plans.openai_pilot]
+models = ["luna", "sol"]
+conditions = ["A", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1
+tasks = ["mw_basic", "total_atoms", "salt_parent_mw", "invalid_indices", "ecfp4_similarity", "benzene_count"]
+
+[plans.luna_full]
+models = ["luna"]
+conditions = ["A", "B", "C", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 3
+tasks = "all"
+
+[plans.sol_AD]
+models = ["sol"]
+conditions = ["A", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1
+tasks = "all"
+
+# Pilot showed ~$0.006 per sol episode (10x under the prior), so the full sol grid fits:
+# ~1000 episodes, ~$6. Its rep-0 A/D episodes are shared with sol_AD.
+[plans.sol_full]
+models = ["sol"]
+conditions = ["A", "B", "C", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 3
+tasks = "all"
+
+# ---- Ladder pilot: find models below the ceiling (condition A only, 1 rep, all tasks).
+[plans.ladder_pilot]
+models = ["mini4o", "mini41", "nano"]
+conditions = ["A"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1
+tasks = "all"
+
+# ---- Ladder grid: the three weaker models on all conditions. Rep-0 A cells are shared with ladder_pilot.
+[plans.ladder_r1]
+models = ["mini4o", "mini41", "nano"]
+conditions = ["A", "B", "C", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 1
+tasks = "all"
+
+[plans.ladder_full]
+models = ["mini4o", "mini41", "nano"]
+conditions = ["A", "B", "C", "D"]
+familiarity = ["familiar", "obfuscated"]
+reps = 3
+tasks = "all"
+
+# ---- Turn-limit sensitivity: are obfuscated failures just the 12-turn budget? Same models, 20 turns.
+[plans.turns20]
+models = ["luna_t20", "mini4o_t20", "mini41_t20", "nano_t20"]
+conditions = ["A", "D"]
+familiarity = ["obfuscated"]
+reps = 1
+tasks = "all"
+max_turns = 20

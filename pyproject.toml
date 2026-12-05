@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ifbench"
+version = "0.1.0"
+description = "Does interface design matter as much as model choice for LLM agents using RDKit? (CS 839 project)"
+requires-python = ">=3.10"
+dependencies = [
+    "rdkit==2025.9.3",   # 2026.09.x crashes in MurckoDecompose ("bad any cast")
+    "anthropic>=1.0",
+    "openai>=1.40",      # only for local OpenAI-compatible endpoints (vLLM / Ollama)
+    "pandas>=2.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[project.scripts]
+ifbench = "ifbench.run:main"

@@ -1,0 +1,107 @@
+# Model registry. `price` is USD per million tokens and drives the budget guard.
+# Check current prices at https://www.anthropic.com/pricing before a big run.
+
+[models.haiku]
+provider = "anthropic"
+model_id = "claude-haiku-5-5"
+max_tokens = 8000
+effort = "medium"          # Haiku 5.5 default; set explicitly so both models are comparable
+# cache_write = 1.25x input and cache_read = 0.1x input are ASSUMED for Haiku 5.5. Verify.
+price = { input = 0.10, output = 0.50, cache_write = 0.125, cache_read = 0.01 }
+
+[models.sonnet]
+provider = "anthropic"
+model_id = "claude-sonnet-5-5"
+max_tokens = 8000
+effort = "medium"          # Sonnet 5.5 defaults to "high"; pinned to "medium" to match Haiku and save cost
+price = { input = 2.00, output = 10.00, cache_write = 2.50, cache_read = 0.10 }
+
+# OpenAI pair with the same prices as the Claude pair (developers.openai.com/api/docs/pricing,
+# checked 2026-12-04). OpenAI has no cache-write surcharge, so cache_write = input.
+# The key is read from $OPENAI_API_KEY; never write it into this file.
+[models.luna]
+provider = "openai_responses"   # Chat Completions rejects tools + reasoning on GPT-6
+model_id = "gpt-6-luna"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 8000
+reasoning_effort = "medium"   # pinned on both OpenAI models, like effort on the Claude pair
+price = { input = 0.10, output = 0.50, cache_write = 0.10, cache_read = 0.01 }
+
+[models.sol]
+provider = "openai_responses"
+model_id = "gpt-6.2-sol"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 8000
+reasoning_effort = "medium"
+price = { input = 2.00, output = 10.00, cache_write = 2.00, cache_read = 0.10 }
+
+# ---- Weaker rungs of the model ladder (added to escape the ceiling; prices checked 2026-12-04).
+[models.mini4o]
+provider = "openai_compat"     # non-reasoning model: plain Chat Completions with tools
+model_id = "gpt-4o-mini"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 4096
+price = { input = 0.15, output = 0.60, cache_write = 0.15, cache_read = 0.075 }
+
+[models.mini41]
+provider = "openai_compat"
+model_id = "gpt-4.1-mini"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 4096
+price = { input = 0.40, output = 1.60, cache_write = 0.40, cache_read = 0.10 }
+
+[models.nano]
+provider = "openai_responses"
+model_id = "gpt-5-nano"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 8000
+reasoning_effort = "low"
+price = { input = 0.05, output = 0.40, cache_write = 0.05, cache_read = 0.005 }
+
+# ---- Turn-limit sensitivity aliases: identical models, separate episode keys (plan sets max_turns = 20).
+[models.luna_t20]
+provider = "openai_responses"
+model_id = "gpt-6-luna"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 8000
+reasoning_effort = "medium"
+price = { input = 0.1, output = 0.5, cache_write = 0.1, cache_read = 0.01 }
+
+[models.mini4o_t20]
+provider = "openai_compat"
+model_id = "gpt-4o-mini"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 4096
+price = { input = 0.15, output = 0.6, cache_write = 0.15, cache_read = 0.075 }
+
+[models.mini41_t20]
+provider = "openai_compat"
+model_id = "gpt-4.1-mini"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 4096
+price = { input = 0.4, output = 1.6, cache_write = 0.4, cache_read = 0.1 }
+
+[models.nano_t20]
+provider = "openai_responses"
+model_id = "gpt-5-nano"
+api_key_env = "OPENAI_API_KEY"
+max_tokens = 8000
+reasoning_effort = "low"
+price = { input = 0.05, output = 0.4, cache_write = 0.05, cache_read = 0.005 }
+
+# Local open model through an OpenAI-compatible server (vLLM / Ollama). Free.
+[models.local]
+provider = "openai_compat"
+model_id = "qwen3:8b"
+base_url = "http://localhost:11434/v1"
+max_tokens = 4096
+price = { input = 0.0, output = 0.0, cache_write = 0.0, cache_read = 0.0 }
+
+[models.mock]
+provider = "mock"
+model_id = "mock"
+price = { input = 0.0, output = 0.0, cache_write = 0.0, cache_read = 0.0 }

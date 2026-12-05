@@ -1,0 +1,43 @@
+hypothesis,contrast,effect_pp,ci_lo,ci_hi,n_tasks
+H1,interface effect: luna D - A [familiar],0.0,0.0,0.0,42
+H1,model effect: sol A - luna A [familiar],0.0,0.0,0.0,42
+H1,interface - model: luna D - sol A [familiar],0.0,0.0,0.0,42
+H2,interface effect sol D - A [familiar],0.0,0.0,0.0,42
+H2,weaker-model bonus: (luna D-A) - (sol D-A) [familiar],0.0,0.0,0.0,42
+H2,luna D - A on silent tasks [familiar],0.0,0.0,0.0,17
+H2,luna D - A on not silent tasks [familiar],0.0,0.0,0.0,25
+H2,luna D - A on hard tasks [familiar],0.0,0.0,0.0,8
+H1,model effect on hard tasks: sol A - luna A [familiar],0.0,0.0,0.0,8
+H1,interface effect: luna D - A [obfuscated],11.904761904761907,5.555555555555556,19.841269841269842,42
+H1,model effect: sol A - luna A [obfuscated],11.904761904761907,5.555555555555556,19.841269841269842,42
+H1,interface - model: luna D - sol A [obfuscated],0.0,0.0,0.0,42
+H2,interface effect sol D - A [obfuscated],0.0,0.0,0.0,42
+H2,weaker-model bonus: (luna D-A) - (sol D-A) [obfuscated],11.904761904761907,5.555555555555556,19.841269841269842,42
+H2,luna D - A on silent tasks [obfuscated],23.52941176470588,7.843137254901962,41.17647058823529,17
+H2,luna D - A on not silent tasks [obfuscated],4.0,0.0,9.333333333333334,25
+H2,luna D - A on hard tasks [obfuscated],45.833333333333336,20.833333333333336,70.83333333333334,8
+H1,model effect on hard tasks: sol A - luna A [obfuscated],45.833333333333336,20.833333333333336,70.83333333333334,8
+H1,interface effect: luna D - A [pooled],5.952380952380952,2.7777777777777772,9.920634920634921,42
+H1,model effect: sol A - luna A [pooled],5.952380952380952,2.7777777777777772,9.920634920634921,42
+H1,interface - model: luna D - sol A [pooled],0.0,0.0,0.0,42
+H2,interface effect sol D - A [pooled],0.0,0.0,0.0,42
+H2,weaker-model bonus: (luna D-A) - (sol D-A) [pooled],5.952380952380952,2.7777777777777772,9.920634920634921,42
+H2,luna D - A on silent tasks [pooled],11.76470588235294,3.9215686274509802,20.588235294117645,17
+H2,luna D - A on not silent tasks [pooled],1.9999999999999998,0.0,4.666666666666666,25
+H2,luna D - A on hard tasks [pooled],22.916666666666664,10.416666666666666,35.41666666666667,8
+H1,model effect on hard tasks: sol A - luna A [pooled],22.916666666666664,10.416666666666666,35.41666666666667,8
+H2,silent bonus: (D-A | silent) - (D-A | other) [familiar],0.0,,,42
+H2,silent bonus: (D-A | silent) - (D-A | other) [obfuscated],19.52941176470588,,,42
+H2,silent bonus: (D-A | silent) - (D-A | other) [pooled],9.76470588235294,,,42
+H3,docs effect luna rdkit (B - A) [familiar],0.0,0.0,0.0,42
+H3,docs effect luna rdkit (B - A) [obfuscated],7.142857142857142,2.380952380952381,11.904761904761903,42
+H3,docs x familiarity luna rdkit: (docs effect obf) - (docs effect fam),7.142857142857142,2.380952380952381,11.904761904761903,42
+H3,docs effect luna chemtools (D - C) [familiar],0.0,0.0,0.0,42
+H3,docs effect luna chemtools (D - C) [obfuscated],0.0,0.0,0.0,42
+H3,docs x familiarity luna chemtools: (docs effect obf) - (docs effect fam),0.0,0.0,0.0,42
+H3,docs effect sol rdkit (B - A) [familiar],0.0,0.0,0.0,42
+H3,docs effect sol rdkit (B - A) [obfuscated],0.0,0.0,0.0,42
+H3,docs x familiarity sol rdkit: (docs effect obf) - (docs effect fam),0.0,0.0,0.0,42
+H3,docs effect sol chemtools (D - C) [familiar],0.0,0.0,0.0,42
+H3,docs effect sol chemtools (D - C) [obfuscated],0.0,0.0,0.0,42
+H3,docs x familiarity sol chemtools: (docs effect obf) - (docs effect fam),0.0,0.0,0.0,42
